@@ -1,0 +1,52 @@
+"""
+Minimize portfolio variance subject to:
+  - fully invested (sum w = 1)
+  - minimum expected return (r^T w >= R_min)
+  - no short-selling (w >= 0)
+"""
+
+import argparse
+import numpy as np
+import cvxpy as cp
+
+def opt_min_risk(r: np.ndarray, Sigma: np.ndarray, R_min: float):
+    n = len(r)
+    w = cp.Variable(n)
+
+    risk = cp.quad_form(w, Sigma)            # w^T Sigma w
+    constraints = [
+        cp.sum(w) == 1,                      # fully invested
+        r @ w >= R_min,                      # target return
+        w >= 0                               # no shorting
+    ]
+    prob = cp.Problem(cp.Minimize(risk), constraints)
+    prob.solve()
+
+    return {
+        "status": prob.status,
+        "risk": float(risk.value),
+        "return": float((r @ w).value),
+        "weights": np.array(w.value).ravel()
+    }
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--R_min", type=float, default=0.09, help="Minimum expected return (e.g., 0.09 = 9%)")
+    args = parser.parse_args()
+
+    # Example data (3 assets)
+    r = np.array([0.12, 0.10, 0.07])
+    Sigma = np.array([
+        [0.10, 0.02, 0.01],
+        [0.02, 0.05, 0.01],
+        [0.01, 0.01, 0.02]
+    ])
+
+    res = opt_min_risk(r, Sigma, args.R_min)
+    print("Status:", res["status"])
+    print("Optimal risk (variance):", round(res["risk"], 6))
+    print("Expected return:", round(res["return"], 6))
+    print("Weights:", np.round(res["weights"], 4))
+
+if __name__ == "__main__":
+    main()
